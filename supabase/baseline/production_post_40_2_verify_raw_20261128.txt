@@ -1,0 +1,54 @@
+Pager usage is off.
+BEGIN
+SET
+=== S0. Session & Identity ===
+    db    |   usr    |                  addr                  | port | read_only |              ts              |                                     pg_version                                     
+----------+----------+----------------------------------------+------+-----------+------------------------------+------------------------------------------------------------------------------------
+ postgres | postgres | 2a05:d018:48a:c902:2d02:8d28:a30f:5129 | 5432 | on        | 2026-11-29 16:42:50.09782+00 | PostgreSQL 17.6 on aarch64-unknown-linux-gnu, compiled by gcc (GCC) 15.2.0, 64-bit
+
+=== S1. Constraint definitions ===
+                  conname                   | convalidated | condeferrable |                                    definition                                     
+--------------------------------------------+--------------+---------------+-----------------------------------------------------------------------------------
+ chk_users_must_change_password_at          | t            | f             | CHECK (((must_change_password = false) OR (must_change_password_at IS NOT NULL)))
+ chk_users_must_change_password_fingerprint | t            | f             | CHECK (((must_change_password = false) OR (password_fingerprint IS NOT NULL)))
+
+=== S2. Fingerprint column ===
+     column_name      | data_type | is_nullable | column_default 
+----------------------+-----------+-------------+----------------
+ password_fingerprint | text      | YES         | 
+
+=== S3. Functions: security, ACL, body hashes, guard probes ===
+            proname            | security_definer |  owner   |               proconfig               |                                  acl                                   | anon_exec | auth_exec | svc_exec |            prosrc_md5            |         prosrc_md5_nocr          | prosrc_lines | prosrc_len | mentions_fingerprint | has_failclosed_compare | has_missing_fp_guard | has_failclosed_return 
+-------------------------------+------------------+----------+---------------------------------------+------------------------------------------------------------------------+-----------+-----------+----------+----------------------------------+----------------------------------+--------------+------------+----------------------+------------------------+----------------------+-----------------------
+ complete_password_change      | t                | postgres | {"search_path=public, auth, pg_temp"} | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres} | f         | t         | t        | ac43b7d9b29d458a076cd97079d23a63 | 28c6be778733ed5854f4b78016064263 |           56 |       1459 | t                    | t                      | t                    | f
+ get_my_password_state         | t                | postgres | {"search_path=public, pg_temp"}       | {postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres} | f         | t         | t        | 44169bac628bb74bdc4a1758cf7973ac | ce5eab4e7b26bc06c5cff45fd3d11bb8 |           21 |        376 | f                    | f                      | f                    | t
+ set_user_must_change_password | t                | postgres | {"search_path=public, auth, pg_temp"} | {postgres=X/postgres,service_role=X/postgres}                          | f         | f         | t        | c931544378a1db4b81900a692b53739b | 69ee0a4719772c58b6509954763299ff |           27 |        649 | t                    | f                      | f                    | f
+
+=== S3b. Source-match against repository bodies ===
+            proname            |             live_md5             |           expected_md5           | matches_repo_source 
+-------------------------------+----------------------------------+----------------------------------+---------------------
+ complete_password_change      | ac43b7d9b29d458a076cd97079d23a63 | 9b2562dda67d9ddfe84227ecdc010bfc | f
+ get_my_password_state         | 44169bac628bb74bdc4a1758cf7973ac | a06a316cdfd41317d343c760cd928a19 | f
+ set_user_must_change_password | c931544378a1db4b81900a692b53739b | 007eedefac00c8e8308e68b66507c539 | f
+
+=== S4. Fingerprint integrity (0 required on every violation counter) ===
+ total_users | flagged | flagged_with_fp | flagged_without_fp | flagged_bad_length | flagged_missing_auth_row | flagged_null_enc | flagged_fp_mismatch 
+-------------+---------+-----------------+--------------------+--------------------+--------------------------+------------------+---------------------
+         208 |     204 |             204 |                  0 |                  0 |                        1 |                1 |                   0
+
+=== S5. Role split and row counts ===
+  role   |  n  | flagged | unflagged 
+---------+-----+---------+-----------
+ admin   |   2 |       0 |         2
+ trainee | 206 |     204 |         2
+
+ trainees_rows | auth_users | public_users 
+---------------+------------+--------------
+           205 |        209 |          208
+
+=== S6. Non-SQL evidence still required separately ===
+EDGE   : supabase functions list / Dashboard -> versions, updated_at, Verify JWT
+BACKUP : path + bytes + sha256 + timestamp
+ROLLBACK
+=== verification finished (read-only transaction rolled back) ===
+EXIT_CODE=0

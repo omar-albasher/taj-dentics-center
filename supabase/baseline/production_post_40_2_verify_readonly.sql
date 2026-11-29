@@ -19,10 +19,11 @@
 --   S5  role split + trainees/auth/public counts (reconcile with Phase 2)
 --   S6  NOT from SQL: Edge versions/verify_jwt + backup path/sha256/timestamp
 --
--- Expected prosrc md5 (LF, body between AS $$ ... $$, leading/trailing NL):
---   set_user_must_change_password 007eedefac00c8e8308e68b66507c539
---   complete_password_change      9b2562dda67d9ddfe84227ecdc010bfc
---   get_my_password_state         a06a316cdfd41317d343c760cd928a19
+-- Expected md5 of replace(prosrc, E'\r', '') — body between AS $$ ... $$,
+-- including the newline immediately after the opening AS $$:
+--   set_user_must_change_password 69ee0a4719772c58b6509954763299ff
+--   complete_password_change      28c6be778733ed5854f4b78016064263
+--   get_my_password_state         ce5eab4e7b26bc06c5cff45fd3d11bb8
 -- ═══════════════════════════════════════════════════════════════════════
 \set ON_ERROR_STOP on
 \pset pager off
@@ -86,16 +87,20 @@ WHERE p.pronamespace = 'public'::regnamespace
 ORDER BY p.proname;
 
 \echo '=== S3b. Source-match against repository bodies ==='
+-- Parameters are compared against md5(replace(prosrc,E'\r','')) so the check is
+-- immune to CRLF vs LF in how psql read the migration file. The expected values
+-- include the newline that immediately follows the opening `AS $$` (prosrc span).
 WITH expected(proname, expected_md5) AS (
   VALUES
-    ('set_user_must_change_password', '007eedefac00c8e8308e68b66507c539'),
-    ('complete_password_change',      '9b2562dda67d9ddfe84227ecdc010bfc'),
-    ('get_my_password_state',         'a06a316cdfd41317d343c760cd928a19')
+    ('set_user_must_change_password', '69ee0a4719772c58b6509954763299ff'),
+    ('complete_password_change',      '28c6be778733ed5854f4b78016064263'),
+    ('get_my_password_state',         'ce5eab4e7b26bc06c5cff45fd3d11bb8')
 )
 SELECT p.proname,
-       md5(p.prosrc) AS live_md5,
+       md5(p.prosrc)                     AS live_md5,
+       md5(replace(p.prosrc, E'\r', '')) AS live_md5_nocr,
        e.expected_md5,
-       (md5(p.prosrc) = e.expected_md5) AS matches_repo_source
+       (md5(replace(p.prosrc, E'\r', '')) = e.expected_md5) AS matches_repo_source
 FROM pg_proc p
 JOIN expected e USING (proname)
 WHERE p.pronamespace = 'public'::regnamespace

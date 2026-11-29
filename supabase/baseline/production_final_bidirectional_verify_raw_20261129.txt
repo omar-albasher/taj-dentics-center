@@ -1,0 +1,21 @@
+Pager usage is off.
+BEGIN
+SET
+ public_without_auth | auth_without_public | trainee_user_without_profile | profile_without_user | orphan_identities | orphan_sessions | orphan_refresh_tokens | duplicate_auth_emails | duplicate_identities 
+---------------------+---------------------+------------------------------+----------------------+-------------------+-----------------+-----------------------+-----------------------+----------------------
+                   0 |                   1 |                            0 |                    0 |                 0 |               0 |                     0 |                     0 |                    0
+(1 row)
+
+                  id                  |    masked_email     |          created_at           |        last_sign_in_at        | banned_until | deleted_at 
+--------------------------------------+---------------------+-------------------------------+-------------------------------+--------------+------------
+ b8f53cea-fb26-4ecf-83ea-5a3d8910b470 | r***@tajdentics.com | 2026-11-21 11:51:31.890562+00 | 2026-11-22 15:58:15.465005+00 |              | 
+(1 row)
+
+ flagged | flagged_no_fp 
+---------+---------------
+     203 |             0
+(1 row)
+
+ROLLBACK
+=== bidirectional verification finished (read-only transaction rolled back) ===
+EXIT_CODE=0
