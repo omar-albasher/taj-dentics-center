@@ -1,0 +1,58 @@
+=== Phase #40.2 staging functional proof ===
+target : https://pjtgwaxdjtvdzvoazkxv.supabase.co
+qa mail: qa.trainee.1795981163@example.test  (temp/new passwords generated in memory)
+
+--- Step 0: Admin create user ---
+  http=200
+  body: {"id":"eee089d0-aeca-4e61-bead-c3be8e31520e","aud":"authenticated","role":"authenticated","email":"qa.trainee.1795981163@example.test","email_confirmed_at":"2026-11-29T19:39:25.659049921Z","phone":"","app_metadata":{"provider":"email","providers":["email"]},"user_metadata":{"email_verified":true},"identities":[{"identity_id":"5b75305d-e8aa-4709-8e97-47fa135c4289","id":"eee089d0-aeca-4e61-bead-c3be8e31520e","user_id":"eee089d0-aeca-4e61-bead-c3be8e31520e","identity_data":{"email":"qa.trainee.1795981163@example.test","email_verified":false,"phone_verified":false,"sub":"eee089d0-aeca-4e61-bead-c3be8e31520e"},"provider":"email","last_sign_in_at":"2026-11-29T19:39:25.649246227Z","created_at":"2026-11-29T19:39:25.649301Z","updated_at":"2026-11-29T19:39:25.649301Z","email":"qa.trainee.1795981163@example.test"}],"created_at":"2026-11-29T19:39:25.624559Z","updated_at":"2026-11-29T19:39:25.660057Z","is_anonymous":false}
+  PASS: auth user created (id captured)
+
+--- Step 1: insert public.users (trainee, must_change_password=false) ---
+  http=201
+  body: 
+  PASS: public.users row inserted
+
+--- Step 2: set_user_must_change_password (service_role) ---
+  http=204
+  body: 
+  PASS: flag+fingerprint+timestamp set
+
+--- Case 1: login (temp password) ---
+  PASS: login 200 + access token obtained (masked)
+  body: {"access_token":"***REDACTED***","token_type":"bearer","expires_in":3600,"expires_at":1795984772,"refresh_token":"***REDACTED***","user":{"id":"eee089d0-aeca-4e61-bead-c3be8e31520e","aud":"authenticated","role":"authenticated","email":"qa.trainee.1795981163@example.test","email_confirmed_at":"2026-11-29T19:39:25.659049Z","phone":"","confirmed_at":"2026-11-29T19:39:25.659049Z","last_sign_in_at":"2026-11-29T19:39:32.781749986Z","app_metadata":{"provider":"email","providers":["email"]},"user_metadata":{"email_verified":true},"identities":[{"identity_id":"5b75305d-e8aa-4709-8e97-47fa135c4289","id":"eee089d0-aeca-4e61-bead-c3be8e31520e","user_id":"eee089d0-aeca-4e61-bead-c3be8e31520e","identity_data":{"email":"qa.trainee.1795981163@example.test","email_verified":false,"phone_verified":false,"sub":"eee089d0-aeca-4e61-bead-c3be8e31520e"},"provider":"email","last_sign_in_at":"2026-11-29T19:39:25.649246Z","created_at":"2026-11-29T19:39:25.649301Z","updated_at":"2026-11-29T19:39:25.649301Z","email":"qa.trainee.1795981163@example.test"}],"created_at":"2026-11-29T19:39:25.624559Z","updated_at":"2026-11-29T19:39:32.808831Z","is_anonymous":false},"weak_password":null}
+
+--- Step 3: get_my_password_state (user token) -> expect true ---
+  http=200 body: true
+  PASS: gate flag = true
+
+--- Step 4: complete_password_change BEFORE change -> expect 400 P0001 ---
+  http=400 body: {"code":"P0001","details":null,"hint":null,"message":"لم يتم تغيير كلمة المرور بعد"}
+  PASS: fail-closed rejected (P0001, password unchanged)
+
+--- Case 2a: change password (PUT /auth/v1/user) ---
+  http=200 body: {"id":"eee089d0-aeca-4e61-bead-c3be8e31520e","aud":"authenticated","role":"authenticated","email":"qa.trainee.1795981163@example.test","email_confirmed_at":"2026-11-29T19:39:25.659049Z","phone":"","confirmed_at":"2026-11-29T19:39:25.659049Z","last_sign_in_at":"2026-11-29T19:39:32.781749Z","app_metadata":{"provider":"email","providers":["email"]},"user_metadata":{"email_verified":true},"identities":[{"identity_id":"5b75305d-e8aa-4709-8e97-47fa135c4289","id":"eee089d0-aeca-4e61-bead-c3be8e31520e","user_id":"eee089d0-aeca-4e61-bead-c3be8e31520e","identity_data":{"email":"qa.trainee.1795981163@example.test","email_verified":false,"phone_verified":false,"sub":"eee089d0-aeca-4e61-bead-c3be8e31520e"},"provider":"email","last_sign_in_at":"2026-11-29T19:39:25.649246Z","created_at":"2026-11-29T19:39:25.649301Z","updated_at":"2026-11-29T19:39:25.649301Z","email":"qa.trainee.1795981163@example.test"}],"created_at":"2026-11-29T19:39:25.624559Z","updated_at":"2026-11-29T19:39:39.453832Z","is_anonymous":false}
+  PASS: password updated
+--- Case 2b: complete_password_change AFTER change (same token) ---
+  http=204 body: 
+  PASS: flag cleared with the original session
+--- Case 2c: get_my_password_state -> expect false ---
+  http=200 body: false
+  PASS: gate flag = false
+
+--- Case 3: wrong password login -> expect 400 ---
+  http=400 body: {"code":400,"error_code":"invalid_credentials","msg":"Invalid login credentials"}
+  PASS: 400 invalid credentials (no 500)
+
+--- Step 7: cleanup + residue ---
+  delete auth http=200
+  delete audit_log(performed_by) http=204
+  delete public.users http=204
+  get auth after delete http=404 (expect 404)
+  PASS: auth user gone
+  public.users after delete: [] (expect [])
+  PASS: public.users gone
+  audit_log(performed_by) after delete: [] (expect [])
+  PASS: no FK-blocking audit rows
+
+=== SUMMARY: PASS=13 FAIL=0 ===
+RESULT: FUNCTIONAL_PROOF_PASS

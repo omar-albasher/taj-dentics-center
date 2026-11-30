@@ -1,0 +1,11 @@
+=== Staging Residue Verification via REST ===
+Target: https://pjtgwaxdjtvdzvoazkxv.supabase.co
+
+1. Checking public.users for 17ddb3cb:
+Response: []
+2. Checking audit_log for performed_by = 17ddb3cb:
+Response: []
+3. Checking auth.users for 17ddb3cb:
+HTTP Status (expect 404): 404
+
+RESULT: RESIDUE_COMPLETELY_ZERO (Run 1 residue is 100% purged)
