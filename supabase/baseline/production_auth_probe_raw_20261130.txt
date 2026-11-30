@@ -1,0 +1,6 @@
+timestamp: 2026-11-30T07:34:32Z
+target   : https://nmczthzqbpkvweshitvv.supabase.co
+probe    : reception@tajdentics.com
+http     : 400
+body     : {"code":400,"error_code":"invalid_credentials","msg":"Invalid login credentials"}
+RESULT: PASS_SCHEMA_HEALTHY_4XX
