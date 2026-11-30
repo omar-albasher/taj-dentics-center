@@ -1,0 +1,48 @@
+=== PHASE: RECEPTION USER LINK (PRODUCTION) ===
+timestamp : 2026-11-30T08:49:40Z
+psql bin  : /c/Program Files/PostgreSQL/17/bin/psql
+target sql: supabase/baseline/production_link_reception_user.sql
+sha256    : c857dffe4678d19b546acdff34fd54832ae788495d9e322627657ec910358bba
+
+--- STEP 1: IDENTITY & PRE-CHECK ---
+Pager usage is off.
+ current_database | current_user |            inet_server_addr            |              now              
+------------------+--------------+----------------------------------------+-------------------------------
+ postgres         | postgres     | 2a05:d018:48a:c902:2d02:8d28:a30f:5129 | 2026-11-30 08:49:43.614924+00
+(1 row)
+
+ public_without_auth | auth_without_public | total_public_users | total_auth_users 
+---------------------+---------------------+--------------------+------------------
+                   0 |                   1 |                207 |              208
+(1 row)
+
+
+--- STEP 2: EXECUTE MIGRATION ---
+Pager usage is off.
+BEGIN
+SET
+psql:supabase/baseline/production_link_reception_user.sql:54: NOTICE:  RECEPTION_LINK_SUCCESS
+DO
+COMMIT
+
+--- STEP 3: POST-CHECK BIDIRECTIONAL VERIFICATION ---
+Pager usage is off.
+BEGIN
+SET
+ public_without_auth | auth_without_public | trainee_user_without_profile | profile_without_user | orphan_identities | orphan_sessions | orphan_refresh_tokens | duplicate_auth_emails | duplicate_identities 
+---------------------+---------------------+------------------------------+----------------------+-------------------+-----------------+-----------------------+-----------------------+----------------------
+                   0 |                   0 |                            0 |                    0 |                 0 |               0 |                     0 |                     0 |                    0
+(1 row)
+
+ id | masked_email | created_at | last_sign_in_at | banned_until | deleted_at 
+----+--------------+------------+-----------------+--------------+------------
+(0 rows)
+
+ flagged | flagged_no_fp 
+---------+---------------
+     203 |             0
+(1 row)
+
+ROLLBACK
+
+=== RECEPTION LINK FINISHED ===
