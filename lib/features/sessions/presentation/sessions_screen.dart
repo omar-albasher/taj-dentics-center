@@ -548,9 +548,10 @@ class _SessionCardState extends ConsumerState<_SessionCard> {
   }
 
   Future<void> _closeSession(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.cardBg,
         title: const Text('إغلاق الجلسة',
             style: TextStyle(color: AppColors.gold, fontFamily: 'Cairo')),
@@ -560,13 +561,13 @@ class _SessionCardState extends ConsumerState<_SessionCard> {
                 TextStyle(color: AppColors.textSecondary, fontFamily: 'Cairo')),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء',
                 style: TextStyle(
                     color: AppColors.textSecondary, fontFamily: 'Cairo')),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('إغلاق', style: TextStyle(fontFamily: 'Cairo')),
           ),
@@ -574,7 +575,7 @@ class _SessionCardState extends ConsumerState<_SessionCard> {
       ),
     );
 
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
 
     setState(() => _isLoading = true);
     try {
@@ -582,20 +583,19 @@ class _SessionCardState extends ConsumerState<_SessionCard> {
           .read(adminSessionsRepositoryProvider)
           .closeSession(widget.session.id);
       widget.onRefresh();
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('تم إغلاق الجلسة بنجاح ✓'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-      }
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('تم إغلاق الجلسة بنجاح ✓'),
+          backgroundColor: AppColors.success,
+        ),
+      );
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppErrorHandler.friendlyMessage(e)), backgroundColor: AppColors.error),
-        );
-      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(AppErrorHandler.friendlyMessage(e)),
+          backgroundColor: AppColors.error,
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);

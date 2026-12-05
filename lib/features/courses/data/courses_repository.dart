@@ -106,10 +106,8 @@ class CoursesRepository {
 trainees!course_waitlist_trainee_id_fkey(
   id,
   trainee_code,
-  full_name,
   full_name_ar,
   full_name_en,
-  phone,
   users!trainees_user_id_fkey(
     id,
     full_name,

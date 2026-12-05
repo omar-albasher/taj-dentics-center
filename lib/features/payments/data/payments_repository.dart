@@ -40,9 +40,6 @@ class PaymentsRepository {
       query = query.neq('lifecycle_status', 'withdrawn');
     }
 
-    query = query.not('legacy_payment_status', 'in',
-        '(dropped,cancelled,canceled,withdrawn,refunded)');
-
     if (search != null && search.trim().isNotEmpty) {
       final s = search.trim();
       query = query.or('trainee_name.ilike.%$s%,course_name.ilike.%$s%');

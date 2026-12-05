@@ -13,6 +13,7 @@ import '../../../core/utils/responsive.dart';
 import '../data/payments_repository.dart';
 import '../../accounts/data/accounts_repository.dart';
 import 'package:admin_dashboard/core/widgets/keep_alive_wrapper.dart';
+import 'package:admin_dashboard/core/widgets/searchable_selector_field.dart';
 
 class PaymentsScreen extends ConsumerStatefulWidget {
   const PaymentsScreen({super.key});
@@ -1287,50 +1288,34 @@ class _AddPaymentDialogState extends ConsumerState<_AddPaymentDialog> {
                   loading: () =>
                       const CircularProgressIndicator(color: AppColors.gold),
                   error: (e, _) => Text(AppErrorHandler.friendlyMessage(e), style: const TextStyle(color: AppColors.error, fontFamily: 'Cairo')),
-                  data: (enrollments) => DropdownButtonFormField<String>(
-                    initialValue: _selectedEnrollmentId,
-                    dropdownColor: AppColors.cardBg,
-                    decoration: InputDecoration(
-                      labelText: 'اختر المتدرب / الكورس *',
-                      labelStyle: const TextStyle(
-                          color: AppColors.textSecondary, fontFamily: 'Cairo'),
-                      prefixIcon: const Icon(Icons.person_outline,
-                          color: AppColors.gold),
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                              const BorderSide(color: AppColors.divider)),
-                      enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                              const BorderSide(color: AppColors.divider)),
-                      focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                              color: AppColors.gold, width: 2)),
-                    ),
-                    items: enrollments.map((e) {
-                      return DropdownMenuItem(
-                        value: e['enrollment_id'] as String,
-                        child: Text(
-                          '${e['trainee_name']} — ${e['course_name']}',
-                          style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontFamily: 'Cairo',
-                              fontSize: 13),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (v) => setState(() {
-                      _selectedEnrollmentId = v;
-                      final selected = enrollments
-                          .where((row) => row['enrollment_id'] == v)
-                          .toList();
-                      final selectedCurrency = selected.isEmpty
-                          ? null
-                          : selected.first['currency'] as String?;
+                  data: (enrollments) => SearchableSelectorField<Map<String, dynamic>>(
+                    items: enrollments,
+                    selectedValue: _selectedEnrollmentId,
+                    labelText: 'اختر المتدرب / الكورس *',
+                    hintText: 'ابحث باسم المتدرب أو الكود أو الكورس...',
+                    searchHintText: 'ابحث باسم المتدرب أو الكود أو الكورس...',
+                    prefixIcon: Icons.person_outline,
+                    itemValue: (e) => e['enrollment_id'] as String,
+                    itemLabel: (e) => '${e['trainee_name']} — ${e['course_name']}',
+                    itemSubtitle: (e) {
+                      final code = (e['trainee_code'] ?? '').toString().trim();
+                      final cohort = (e['cohort_name'] ?? '').toString().trim();
+                      final balance = (e['balance'] as num?)?.toDouble() ?? 0;
+                      final cur = e['currency'] == 'USD' ? '\$' : 'ل.س';
+                      final parts = <String>[
+                        if (code.isNotEmpty) '#$code',
+                        if (cohort.isNotEmpty) cohort,
+                        'المتبقي: ${AppFormatters.amount.format(balance.toInt())} $cur',
+                      ];
+                      return parts.join(' • ');
+                    },
+                    onChanged: (selected) => setState(() {
+                      if (selected == null) {
+                        _selectedEnrollmentId = null;
+                        return;
+                      }
+                      _selectedEnrollmentId = selected['enrollment_id'] as String;
+                      final selectedCurrency = selected['currency'] as String?;
                       if (selectedCurrency != null) {
                         _currency = selectedCurrency;
                       }

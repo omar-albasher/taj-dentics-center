@@ -20,6 +20,7 @@ import '../domain/cohort_seat_status.dart';
 import '../domain/waitlist_entry_model.dart';
 import '../../trainees/data/trainees_repository.dart';
 import '../../trainees/presentation/widgets/referral_input_fields.dart';
+import 'package:admin_dashboard/core/widgets/searchable_selector_field.dart';
 
 class CourseDetailScreen extends ConsumerWidget {
   final String courseId;
@@ -1080,42 +1081,27 @@ class _EnrollTraineeDialogState extends ConsumerState<_EnrollTraineeDialog> {
                       const CircularProgressIndicator(color: AppColors.gold),
                   error: (e, _) => Text(AppErrorHandler.friendlyMessage(e),
                       style: const TextStyle(color: AppColors.error)),
-                  data: (trainees) => DropdownButtonFormField<String>(
-                    initialValue: _selectedTraineeId,
-                    dropdownColor: AppColors.cardBg,
-                    decoration: InputDecoration(
-                      labelText: 'اختر المتدرب *',
-                      labelStyle: const TextStyle(
-                          color: AppColors.textSecondary, fontFamily: 'Cairo'),
-                      prefixIcon: const Icon(Icons.person_outline,
-                          color: AppColors.gold),
-                      filled: true,
-                      fillColor: AppColors.surface,
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                              const BorderSide(color: AppColors.divider)),
-                      enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide:
-                              const BorderSide(color: AppColors.divider)),
-                      focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                              color: AppColors.gold, width: 2)),
+                  data: (trainees) => SearchableSelectorField(
+                    items: trainees,
+                    selectedValue: _selectedTraineeId,
+                    labelText: 'اختر المتدرب *',
+                    hintText: 'ابحث باسم المتدرب أو الكود...',
+                    searchHintText: 'ابحث باسم المتدرب أو الكود أو الهاتف...',
+                    prefixIcon: Icons.person_outline,
+                    itemValue: (t) => t.id,
+                    itemLabel: (t) => t.fullName,
+                    itemSubtitle: (t) {
+                      final code = t.traineeCode?.trim() ?? '';
+                      final phone = t.phone.trim();
+                      final parts = <String>[
+                        if (code.isNotEmpty) '#$code',
+                        if (phone.isNotEmpty) phone,
+                      ];
+                      return parts.isEmpty ? null : parts.join(' • ');
+                    },
+                    onChanged: (selected) => setState(
+                      () => _selectedTraineeId = selected?.id,
                     ),
-                    items: trainees.map((t) {
-                      return DropdownMenuItem(
-                        value: t.id,
-                        child: Text(
-                          t.fullName,
-                          style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontFamily: 'Cairo'),
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (v) => setState(() => _selectedTraineeId = v),
                   ),
                 ),
 
