@@ -14,5 +14,5 @@ class AppFormatters {
   static final DateFormat monthShortAr = DateFormat('MMM yyyy', 'ar');
   static final DateFormat dayFullAr = DateFormat('EEEE، d MMMM yyyy', 'ar');
   static final DateFormat dateLongAr = DateFormat('d MMMM yyyy', 'ar');
-  static final NumberFormat amount = NumberFormat('#,###');
+  static final NumberFormat amount = NumberFormat('#,##0.##');
 }
