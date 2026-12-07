@@ -244,7 +244,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    const isHighPriority = item.notification_type === 'session_reminder'
+    const isHighPriority =
+      item.notification_type === 'session_reminder' ||
+      item.notification_type === 'survey_reminder'
     let anyDelivered = false
     let lastErrorMsg = ''
 
@@ -258,10 +260,11 @@ Deno.serve(async (req) => {
           },
           android: {
             priority: isHighPriority ? 'HIGH' : 'NORMAL',
-            ttl: isHighPriority ? '3600s' : '86400s', // 1h for time-sensitive sessions, 24h for surveys/payments
+            ttl: item.notification_type === 'session_reminder' ? '3600s' : '86400s', // 1h for time-sensitive sessions, 24h for surveys/payments
             notification: {
               channel_id: 'taj_reminders',
               sound: 'default',
+              color: '#D4AF37',
             },
           },
           data: stringData,
