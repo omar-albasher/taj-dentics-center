@@ -55,11 +55,18 @@ Deno.serve(async (req) => {
 
     const { data: target } = await supabaseAdmin
       .from('users')
-      .select('id, role, is_active')
+      .select('id, role, is_active, has_login')
       .eq('id', user_id)
       .maybeSingle()
 
     if (!target) return json({ error: 'المستخدم غير موجود' }, 404)
+
+    if (target.has_login === false) {
+      return json(
+        { error: 'ملفات المدربين والكادر بدون حساب دخول تُدار مباشرة من قائمة الكادر' },
+        400
+      )
+    }
 
     if (action === 'set_role') {
       if (caller.role !== 'admin') {

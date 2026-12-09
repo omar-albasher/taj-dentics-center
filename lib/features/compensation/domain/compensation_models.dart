@@ -559,6 +559,8 @@ class CompensationUser {
         return 'استقبال';
       case 'trainer':
         return 'مدرب';
+      case 'staff':
+        return 'موظف كادر';
       default:
         return role ?? '';
     }

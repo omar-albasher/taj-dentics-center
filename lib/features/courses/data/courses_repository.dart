@@ -34,7 +34,7 @@ class CoursesRepository {
   Future<List<CohortModel>> getCohortsByCourse(String courseId) async {
     final response = await _client
         .from('cohorts')
-        .select('*, courses(name)')
+        .select('*, courses(name), users!cohorts_trainer_id_fkey(full_name)')
         .eq('course_id', courseId)
         .order('created_at', ascending: false);
     return (response as List).map((e) => CohortModel.fromMap(e)).toList();
@@ -84,6 +84,16 @@ class CoursesRepository {
     await _client
         .from('cohorts')
         .update({'capacity': capacity}).eq('id', cohortId);
+  }
+
+  Future<void> assignCohortTrainer({
+    required String cohortId,
+    required String trainerId,
+  }) async {
+    await _client.rpc('assign_cohort_trainer', params: {
+      'p_cohort_id': cohortId,
+      'p_trainer_id': trainerId,
+    });
   }
 
   Future<List<CohortSeatStatus>> getCohortSeatStatus({String? courseId}) async {

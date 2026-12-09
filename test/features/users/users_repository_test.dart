@@ -35,4 +35,106 @@ void main() {
       );
     });
   });
+
+  group('UsersRepository role & login guardrails', () {
+    test('updateUserRole rejects admin/reception when hasLogin is false',
+        () async {
+      var invoked = false;
+      final repo = UsersRepository(invoke: (_, __) async {
+        invoked = true;
+        return {};
+      });
+
+      await expectLater(
+        () => repo.updateUserRole('u-1', 'admin', hasLogin: false),
+        throwsA(predicate(
+            (e) => e.toString().contains('لا يمكن تحويل ملف بدون حساب دخول'))),
+      );
+      await expectLater(
+        () => repo.updateUserRole('u-1', 'reception', hasLogin: false),
+        throwsA(isA<Exception>()),
+      );
+      expect(invoked, isFalse);
+    });
+
+    test('updateUserRole rejects trainer/staff when hasLogin is true',
+        () async {
+      var invoked = false;
+      final repo = UsersRepository(invoke: (_, __) async {
+        invoked = true;
+        return {};
+      });
+
+      await expectLater(
+        () => repo.updateUserRole('u-1', 'trainer', hasLogin: true),
+        throwsA(predicate(
+            (e) => e.toString().contains('تقتصر على المدير والاستقبال'))),
+      );
+      await expectLater(
+        () => repo.updateUserRole('u-1', 'staff', hasLogin: true),
+        throwsA(isA<Exception>()),
+      );
+      expect(invoked, isFalse);
+    });
+
+    test('updateUserRole invokes manage-user for login roles', () async {
+      String? fn;
+      Map<String, dynamic>? payload;
+      final repo = UsersRepository(invoke: (name, body) async {
+        fn = name;
+        payload = body;
+        return {'success': true};
+      });
+
+      await repo.updateUserRole('u-2', 'admin', hasLogin: true);
+
+      expect(fn, 'manage-user');
+      expect(payload, {
+        'action': 'set_role',
+        'user_id': 'u-2',
+        'role': 'admin',
+      });
+    });
+
+    test('toggleUserStatus invokes manage-user when hasLogin is true',
+        () async {
+      String? fn;
+      Map<String, dynamic>? payload;
+      final repo = UsersRepository(invoke: (name, body) async {
+        fn = name;
+        payload = body;
+        return {'success': true};
+      });
+
+      await repo.toggleUserStatus('u-3', false, hasLogin: true);
+
+      expect(fn, 'manage-user');
+      expect(payload, {
+        'action': 'set_active',
+        'user_id': 'u-3',
+        'is_active': false,
+      });
+    });
+
+    test('addNonLoginProfile rejects login roles', () async {
+      final repo = UsersRepository(invoke: (_, __) async => {});
+
+      await expectLater(
+        () => repo.addNonLoginProfile(
+          fullName: 'مستخدم إداري',
+          phone: '0911111111',
+          role: 'admin',
+        ),
+        throwsA(predicate((e) => e.toString().contains('نوع الملف غير صالح'))),
+      );
+      await expectLater(
+        () => repo.addNonLoginProfile(
+          fullName: 'موظف استقبال',
+          phone: '0911111111',
+          role: 'reception',
+        ),
+        throwsA(isA<Exception>()),
+      );
+    });
+  });
 }

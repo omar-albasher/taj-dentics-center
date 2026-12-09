@@ -1,21 +1,42 @@
-﻿import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/utils/edge_function_invoke.dart';
 
 class UsersRepository {
-  UsersRepository({EdgeFunctionInvoke? invoke})
-      : _invoke = invoke ?? defaultEdgeFunctionInvoke;
+  UsersRepository({
+    EdgeFunctionInvoke? invoke,
+    SupabaseClient? client,
+  })  : _invoke = invoke ?? defaultEdgeFunctionInvoke,
+        _injectedClient = client;
 
   final EdgeFunctionInvoke _invoke;
-  late final _client = Supabase.instance.client;
+  final SupabaseClient? _injectedClient;
+  SupabaseClient get _client => _injectedClient ?? Supabase.instance.client;
+
+  static const loginRoles = {'admin', 'reception'};
+  static const nonLoginRoles = {'trainer', 'staff'};
 
   Future<List<Map<String, dynamic>>> getUsers() async {
-    final response = await _client.from('users').select().inFilter(
-        'role', ['admin', 'reception']).order('created_at', ascending: false);
+    final response = await _client
+        .from('users')
+        .select()
+        .inFilter('role', ['admin', 'reception', 'trainer', 'staff'])
+        .order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(response);
   }
 
-  Future<void> toggleUserStatus(String userId, bool isActive) async {
+  Future<void> toggleUserStatus(
+    String userId,
+    bool isActive, {
+    bool hasLogin = true,
+  }) async {
+    if (!hasLogin) {
+      await _client
+          .from('users')
+          .update({'is_active': isActive}).eq('id', userId);
+      return;
+    }
+
     await _invokeManageUser({
       'action': 'set_active',
       'user_id': userId,
@@ -23,7 +44,23 @@ class UsersRepository {
     });
   }
 
-  Future<void> updateUserRole(String userId, String role) async {
+  Future<void> updateUserRole(
+    String userId,
+    String role, {
+    bool hasLogin = true,
+  }) async {
+    if (!hasLogin) {
+      if (!nonLoginRoles.contains(role)) {
+        throw Exception('لا يمكن تحويل ملف بدون حساب دخول إلى دور إداري');
+      }
+      await _client.from('users').update({'role': role}).eq('id', userId);
+      return;
+    }
+
+    if (!loginRoles.contains(role)) {
+      throw Exception('الأدوار الإدارية تقتصر على المدير والاستقبال');
+    }
+
     await _invokeManageUser({
       'action': 'set_role',
       'user_id': userId,
@@ -63,6 +100,15 @@ class UsersRepository {
     required String password,
     required String role,
   }) async {
+    if (nonLoginRoles.contains(role)) {
+      await addNonLoginProfile(
+        fullName: fullName,
+        phone: phone,
+        role: role,
+      );
+      return;
+    }
+
     final response = await _client.functions.invoke(
       'create-trainee',
       body: {
@@ -78,6 +124,40 @@ class UsersRepository {
     if (data is Map && data['error'] != null) {
       throw Exception(data['error']);
     }
+  }
+
+  Future<void> addNonLoginProfile({
+    required String fullName,
+    required String phone,
+    required String role,
+  }) async {
+    if (!nonLoginRoles.contains(role)) {
+      throw Exception('نوع الملف غير صالح');
+    }
+
+    final trimmedPhone = phone.trim();
+    await _client.from('users').insert({
+      'full_name': fullName.trim(),
+      'phone': trimmedPhone.isEmpty ? null : trimmedPhone,
+      'role': role,
+      'has_login': false,
+      'email': null,
+      'is_active': true,
+      'must_change_password': false,
+      'created_by': _client.auth.currentUser?.id,
+    });
+  }
+
+  Future<void> updateProfile({
+    required String userId,
+    required String fullName,
+    required String phone,
+  }) async {
+    final trimmedPhone = phone.trim();
+    await _client.from('users').update({
+      'full_name': fullName.trim(),
+      'phone': trimmedPhone.isEmpty ? null : trimmedPhone,
+    }).eq('id', userId);
   }
 }
 

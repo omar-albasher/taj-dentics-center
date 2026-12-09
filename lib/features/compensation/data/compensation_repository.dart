@@ -346,7 +346,7 @@ class CompensationRepository {
     final response = await _client
         .from('users')
         .select('id, full_name, role, is_active')
-        .inFilter('role', ['admin', 'reception'])
+        .inFilter('role', ['admin', 'reception', 'staff'])
         .eq('is_active', true)
         .order('full_name');
     return _rows(response).map(CompensationUser.fromMap).toList();

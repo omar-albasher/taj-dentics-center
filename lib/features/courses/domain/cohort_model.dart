@@ -3,6 +3,7 @@ class CohortModel {
   final String courseId;
   final String courseName;
   final String trainerId;
+  final String trainerName;
   final String name;
   final DateTime? startsAt;
   final int? capacity;
@@ -13,6 +14,7 @@ class CohortModel {
     required this.courseId,
     required this.courseName,
     required this.trainerId,
+    this.trainerName = '',
     required this.name,
     this.startsAt,
     this.capacity,
@@ -20,11 +22,17 @@ class CohortModel {
   });
 
   factory CohortModel.fromMap(Map<String, dynamic> map) {
+    final trainer = map['users'];
+    final trainerName = trainer is Map
+        ? (trainer['full_name']?.toString() ?? '')
+        : '';
+
     return CohortModel(
       id: map['id'] ?? '',
       courseId: map['course_id'] ?? '',
       courseName: map['courses']?['name'] ?? '',
       trainerId: map['trainer_id'] ?? '',
+      trainerName: trainerName,
       name: map['name'] ?? '',
       startsAt:
           map['starts_at'] != null ? DateTime.tryParse(map['starts_at'])?.toLocal() : null,

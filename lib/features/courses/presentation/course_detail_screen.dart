@@ -18,6 +18,7 @@ import '../domain/course_model.dart';
 import '../domain/cohort_model.dart';
 import '../domain/cohort_seat_status.dart';
 import '../domain/waitlist_entry_model.dart';
+import '../../compensation/data/compensation_repository.dart';
 import '../../trainees/data/trainees_repository.dart';
 import '../../trainees/presentation/widgets/referral_input_fields.dart';
 import 'package:admin_dashboard/core/widgets/searchable_selector_field.dart';
@@ -280,6 +281,8 @@ class CourseDetailScreen extends ConsumerWidget {
                             _showWaitlistDialog(context, cohort, course),
                         onEditCapacity: () =>
                             _showCapacityDialog(context, cohort),
+                        onAssignTrainer: () =>
+                            _showAssignTrainerDialog(context, ref, cohort, course),
                       );
                     },
                   );
@@ -340,6 +343,24 @@ class CourseDetailScreen extends ConsumerWidget {
       builder: (_) => CohortCapacityDialog(cohort: cohort),
     );
   }
+
+  void _showAssignTrainerDialog(
+    BuildContext context,
+    WidgetRef ref,
+    CohortModel cohort,
+    CourseModel course,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => _AssignTrainerDialog(
+        cohort: cohort,
+        onSaved: () {
+          ref.invalidate(cohortsByCourseProvider(course.id));
+          ref.invalidate(cohortRatesProvider);
+        },
+      ),
+    );
+  }
 }
 
 // ─── Cohort Card ───
@@ -350,6 +371,7 @@ class _CohortCard extends StatelessWidget {
   final VoidCallback onEnroll;
   final VoidCallback onManageWaitlist;
   final VoidCallback onEditCapacity;
+  final VoidCallback onAssignTrainer;
 
   const _CohortCard({
     required this.cohort,
@@ -358,6 +380,7 @@ class _CohortCard extends StatelessWidget {
     required this.onEnroll,
     required this.onManageWaitlist,
     required this.onEditCapacity,
+    required this.onAssignTrainer,
   });
 
   String _seatLabel(CohortSeatStatus status) {
@@ -414,6 +437,15 @@ class _CohortCard extends StatelessWidget {
                         fontFamily: 'Cairo',
                       ),
                     ),
+                    if (cohort.trainerName.trim().isNotEmpty)
+                      Text(
+                        'المدرب: ${cohort.trainerName}',
+                        style: TextStyle(
+                          fontSize: Responsive.fontSize(context, 12),
+                          color: AppColors.gold,
+                          fontFamily: 'Cairo',
+                        ),
+                      ),
                     if (cohort.startsAt != null)
                       Text(
                         'تبدأ: ${AppFormatters.dateOnly.format(cohort.startsAt!)}',
@@ -489,6 +521,21 @@ class _CohortCard extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
               ),
+              OutlinedButton.icon(
+                onPressed: onAssignTrainer,
+                icon: const Icon(Icons.person_outline,
+                    size: 16, color: AppColors.gold),
+                label: const Text('المدرب',
+                    style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 12,
+                        color: AppColors.textSecondary)),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.divider),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+              ),
               // زر جدولة الجلسات بالجملة (المرحلة 8)
               IconButton(
                 icon: const Icon(Icons.playlist_add,
@@ -541,6 +588,7 @@ class _AddCohortDialog extends ConsumerStatefulWidget {
 class _AddCohortDialogState extends ConsumerState<_AddCohortDialog> {
   final _nameCtrl = TextEditingController();
   final _capacityCtrl = TextEditingController();
+  String? _selectedTrainerId;
   DateTime? _startsAt;
   bool _loading = false;
 
@@ -552,7 +600,7 @@ class _AddCohortDialogState extends ConsumerState<_AddCohortDialog> {
   }
 
   Future<void> _submit() async {
-    if (_nameCtrl.text.isEmpty) return;
+    if (_nameCtrl.text.trim().isEmpty) return;
 
     int? capacity;
     final rawCapacity = _capacityCtrl.text.trim();
@@ -572,13 +620,33 @@ class _AddCohortDialogState extends ConsumerState<_AddCohortDialog> {
       }
     }
 
+    final trainers = ref.read(compensationTrainersProvider).asData?.value ?? [];
+    String trainerId;
+    if (trainers.isNotEmpty) {
+      final selected = _selectedTrainerId;
+      if (selected == null || !trainers.any((t) => t.id == selected)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'يرجى اختيار المدرب المسؤول عن المجموعة',
+              style: TextStyle(fontFamily: 'Cairo'),
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+      trainerId = selected;
+    } else {
+      trainerId = Supabase.instance.client.auth.currentUser!.id;
+    }
+
     setState(() => _loading = true);
     try {
-      final currentUserId = Supabase.instance.client.auth.currentUser!.id;
       await ref.read(coursesRepositoryProvider).addCohort(
             courseId: widget.course.id,
             name: _nameCtrl.text.trim(),
-            trainerId: currentUserId,
+            trainerId: trainerId,
             startsAt: _startsAt,
             capacity: capacity,
           );
@@ -607,17 +675,20 @@ class _AddCohortDialogState extends ConsumerState<_AddCohortDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final trainersAsync = ref.watch(compensationTrainersProvider);
+
     return Dialog(
       backgroundColor: AppColors.cardBg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
+        constraints: const BoxConstraints(maxWidth: 460),
         child: Padding(
           padding: EdgeInsets.all(Responsive.spacing(context, 24)),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               Row(
                 children: [
                   const Icon(Icons.group_add, color: AppColors.gold),
@@ -664,6 +735,82 @@ class _AddCohortDialogState extends ConsumerState<_AddCohortDialog> {
                       borderSide:
                           const BorderSide(color: AppColors.gold, width: 2)),
                 ),
+              ),
+
+              SizedBox(height: Responsive.spacing(context, 12)),
+
+              // Trainer Picker
+              trainersAsync.when(
+                loading: () =>
+                    const LinearProgressIndicator(color: AppColors.gold),
+                error: (e, _) => Text(
+                  AppErrorHandler.friendlyMessage(e),
+                  style: const TextStyle(
+                      color: AppColors.error, fontFamily: 'Cairo'),
+                ),
+                data: (trainers) {
+                  if (trainers.isEmpty) {
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.warning.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: AppColors.warning.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: const Text(
+                        'لا يوجد مدربون نشطون بعد — أضف مدرباً من «المستخدمون والكادر» أو استمر بالمدير الحالي مؤقتاً.',
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          color: AppColors.warning,
+                        ),
+                      ),
+                    );
+                  }
+                  final validId = trainers.any((t) => t.id == _selectedTrainerId)
+                      ? _selectedTrainerId
+                      : null;
+                  return DropdownButtonFormField<String>(
+                    initialValue: validId,
+                    isExpanded: true,
+                    dropdownColor: AppColors.cardBg,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontFamily: 'Cairo',
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'المدرب المسؤول *',
+                      labelStyle: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontFamily: 'Cairo',
+                      ),
+                      prefixIcon: const Icon(Icons.person_outline,
+                          color: AppColors.gold),
+                      filled: true,
+                      fillColor: AppColors.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide:
+                            const BorderSide(color: AppColors.divider),
+                      ),
+                    ),
+                    items: trainers
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t.id,
+                            child: Text(
+                              t.fullName,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedTrainerId = v),
+                  );
+                },
               ),
 
               SizedBox(height: Responsive.spacing(context, 12)),
@@ -768,6 +915,214 @@ class _AddCohortDialogState extends ConsumerState<_AddCohortDialog> {
                               child: CircularProgressIndicator(
                                   color: Colors.black, strokeWidth: 2))
                           : const Text('إضافة',
+                              style: TextStyle(fontFamily: 'Cairo')),
+                    ),
+                  ),
+                ],
+              ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Assign Cohort Trainer Dialog ───
+class _AssignTrainerDialog extends ConsumerStatefulWidget {
+  final CohortModel cohort;
+  final VoidCallback onSaved;
+
+  const _AssignTrainerDialog({
+    required this.cohort,
+    required this.onSaved,
+  });
+
+  @override
+  ConsumerState<_AssignTrainerDialog> createState() =>
+      _AssignTrainerDialogState();
+}
+
+class _AssignTrainerDialogState extends ConsumerState<_AssignTrainerDialog> {
+  String? _selectedTrainerId;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTrainerId = widget.cohort.trainerId;
+  }
+
+  Future<void> _submit() async {
+    final trainerId = _selectedTrainerId;
+    if (trainerId == null || trainerId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('يرجى اختيار المدرب', style: TextStyle(fontFamily: 'Cairo')),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      await ref.read(coursesRepositoryProvider).assignCohortTrainer(
+            cohortId: widget.cohort.id,
+            trainerId: trainerId,
+          );
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      widget.onSaved();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('تم تعيين مدرب المجموعة بنجاح ✓',
+              style: TextStyle(fontFamily: 'Cairo')),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppErrorHandler.friendlyMessage(e)),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final trainersAsync = ref.watch(compensationTrainersProvider);
+
+    return Dialog(
+      backgroundColor: AppColors.cardBg,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: EdgeInsets.all(Responsive.spacing(context, 24)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.person_outline, color: AppColors.gold),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'تعيين المدرب — ${widget.cohort.name}',
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.gold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const Divider(color: AppColors.divider),
+              const SizedBox(height: 12),
+              const Text(
+                'ملاحظة: يُسمح بتغيير المدرب لتصحيح الإعداد قبل بدء الجلسات أو تسجيل الدفعات فقط.',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              trainersAsync.when(
+                loading: () =>
+                    const LinearProgressIndicator(color: AppColors.gold),
+                error: (e, _) => Text(
+                  AppErrorHandler.friendlyMessage(e),
+                  style: const TextStyle(
+                      color: AppColors.error, fontFamily: 'Cairo'),
+                ),
+                data: (trainers) {
+                  if (trainers.isEmpty) {
+                    return const Text(
+                      'لا يوجد مدربون نشطون حالياً. أضف مدرباً من شاشة «المستخدمون والكادر» أولاً.',
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        color: AppColors.warning,
+                        fontSize: 13,
+                      ),
+                    );
+                  }
+                  final validId =
+                      trainers.any((t) => t.id == _selectedTrainerId)
+                          ? _selectedTrainerId
+                          : null;
+                  return DropdownButtonFormField<String>(
+                    initialValue: validId,
+                    isExpanded: true,
+                    dropdownColor: AppColors.cardBg,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontFamily: 'Cairo',
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'اختر المدرب *',
+                      labelStyle: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontFamily: 'Cairo',
+                      ),
+                      filled: true,
+                      fillColor: AppColors.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide:
+                            const BorderSide(color: AppColors.divider),
+                      ),
+                    ),
+                    items: trainers
+                        .map(
+                          (t) => DropdownMenuItem(
+                            value: t.id,
+                            child: Text(
+                              t.fullName,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) => setState(() => _selectedTrainerId = v),
+                  );
+                },
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _saving ? null : () => Navigator.pop(context),
+                      child: const Text('إلغاء',
+                          style: TextStyle(fontFamily: 'Cairo')),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _saving ? null : _submit,
+                      child: _saving
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.black,
+                              ),
+                            )
+                          : const Text('حفظ',
                               style: TextStyle(fontFamily: 'Cairo')),
                     ),
                   ),
