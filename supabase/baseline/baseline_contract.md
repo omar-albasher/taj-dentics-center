@@ -69,12 +69,12 @@ Components outside the `public` schema are maintained in modular files under `su
      - `admin_course_materials_storage` (ALL for active admins).
      - `course_materials_storage_download` (SELECT for staff and enrolled, non-withdrawn trainees).
 4. **Cron Scheduler (`supabase/platform/cron_jobs.sql`):**
-   - 5 core registered pg_cron jobs:
-     - `auto_open_close_sessions` (`*/2 * * * *`)
-     - `enqueue_session_reminders` (`*/5 * * * *`)
-     - `dispatch_push_batch` (`* * * * *`)
-     - `expire_waitlist_notifications` (`*/15 * * * *`)
-     - `enqueue_payment_reminders` (`0 7 * * 0`)
+   - 5 core registered pg_cron jobs (unified `taj_*` job names):
+     - `taj_auto_open_close_sessions` → `auto_open_close_sessions` (`*/2 * * * *`)
+     - `taj_push_session_reminders` → `enqueue_session_reminders` (`*/5 * * * *`)
+     - `taj_push_send_batch` → `dispatch_push_batch` (`* * * * *`)
+     - `taj_waitlist_expiry` → `expire_waitlist_notifications` (`*/15 * * * *`)
+     - `taj_push_payment_reminders` → `enqueue_payment_reminders` (`0 7 * * 0`)
 5. **Auth Hooks (`supabase/platform/auth_hooks.md`):**
    - Custom Access Token Hook points to `public.custom_access_token_hook(jsonb)`.
 6. **Edge Functions & Environment Secrets:**
