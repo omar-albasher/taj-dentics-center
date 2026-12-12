@@ -1,6 +1,22 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/pin_repository.dart';
+
+/// مدة الخمول قبل قفل الشاشة تلقائياً برمز PIN.
+final pinInactivityDurationProvider = Provider<Duration>(
+  (_) => const Duration(minutes: 5),
+);
+
+/// يعكس ما إذا كانت توجد جلسة دخول فعّالة الآن (يتحدّث تلقائياً عند الدخول/الخروج).
+final pinSessionActiveProvider = Provider<bool>((ref) {
+  final auth = Supabase.instance.client.auth;
+  final sub = auth.onAuthStateChange.listen((_) {
+    ref.invalidateSelf();
+  });
+  ref.onDispose(sub.cancel);
+  return auth.currentSession != null;
+});
 
 class PinLockState {
   final bool isLocked;
@@ -53,9 +69,9 @@ class PinLockState {
 class PinLockNotifier extends Notifier<PinLockState> {
   Timer? _inactivityTimer;
   Timer? _cooldownTimer;
-  static const _inactivityDuration = Duration(minutes: 2);
 
   PinRepository get _repo => ref.read(pinRepositoryProvider);
+  Duration get _inactivityDuration => ref.read(pinInactivityDurationProvider);
 
   @override
   PinLockState build() {
@@ -64,7 +80,14 @@ class PinLockNotifier extends Notifier<PinLockState> {
       _cooldownTimer?.cancel();
     });
 
-    // فحص ما إذا كان المستخدم يمتلك رمز PIN حالياً
+    final isSessionActive = ref.watch(pinSessionActiveProvider);
+    if (!isSessionActive) {
+      _inactivityTimer?.cancel();
+      _cooldownTimer?.cancel();
+      return const PinLockState();
+    }
+
+    // فحص ما إذا كان المستخدم يمتلك رمز PIN حالياً عند بدء جلسة فعالة
     Future.microtask(() => checkPinStatus());
     _startTimer();
 

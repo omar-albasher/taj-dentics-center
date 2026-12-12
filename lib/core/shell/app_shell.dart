@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/pin_lock/presentation/pin_lock_controller.dart';
-import '../../features/pin_lock/presentation/pin_lock_overlay.dart';
 import '../../features/pin_lock/presentation/set_pin_dialog.dart';
 
 class AppShell extends ConsumerWidget {
@@ -19,57 +18,40 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDesktop = Responsive.isDesktop(context);
-    final pinState = ref.watch(pinLockProvider);
 
-
-    return Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) =>
-          ref.read(pinLockProvider.notifier).resetInactivityTimer(),
-      onPointerMove: (_) =>
-          ref.read(pinLockProvider.notifier).resetInactivityTimer(),
-      onPointerHover: (_) =>
-          ref.read(pinLockProvider.notifier).resetInactivityTimer(),
-      child: Stack(
-        children: [
-          CallbackShortcuts(
-            bindings: <ShortcutActivator, VoidCallback>{
-              const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
-                  CommandPaletteDialog.show(context),
-              const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
-                  CommandPaletteDialog.show(context),
-            },
-            child: Focus(
-              autofocus: true,
-              child: Scaffold(
-                body: Row(
-                  children: [
-                    if (isDesktop) const _SideNav(),
-                    Expanded(child: child),
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+            CommandPaletteDialog.show(context),
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
+            CommandPaletteDialog.show(context),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          body: Row(
+            children: [
+              if (isDesktop) const _SideNav(),
+              Expanded(child: child),
+            ],
+          ),
+          drawer: isDesktop ? null : const Drawer(child: _SideNav()),
+          appBar: isDesktop
+              ? null
+              : AppBar(
+                  backgroundColor: AppColors.darkGreen,
+                  iconTheme: const IconThemeData(color: AppColors.gold),
+                  title: Image.asset('assets/images/Untitled-1.png', height: 36),
+                  centerTitle: true,
+                  actions: [
+                    IconButton(
+                      icon: const Icon(Icons.search, color: AppColors.gold),
+                      tooltip: 'لوحة الأوامر السريعة (Ctrl+K)',
+                      onPressed: () => CommandPaletteDialog.show(context),
+                    ),
                   ],
                 ),
-                drawer: isDesktop ? null : const Drawer(child: _SideNav()),
-                appBar: isDesktop
-                    ? null
-                    : AppBar(
-                        backgroundColor: AppColors.darkGreen,
-                        iconTheme: const IconThemeData(color: AppColors.gold),
-                        title: Image.asset('assets/images/Untitled-1.png', height: 36),
-                        centerTitle: true,
-                        actions: [
-                          IconButton(
-                            icon: const Icon(Icons.search, color: AppColors.gold),
-                            tooltip: 'لوحة الأوامر السريعة (Ctrl+K)',
-                            onPressed: () => CommandPaletteDialog.show(context),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-          ),
-          // قناع قفل الشاشة برمز PIN عند الخمول أو القفل اليدوي
-          if (pinState.isLocked) const PinLockOverlay(),
-        ],
+        ),
       ),
     );
   }
