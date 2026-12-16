@@ -214,5 +214,48 @@ void main() {
       expect(find.text('إضافة متدرب جديد'), findsOneWidget);
       expect(find.text('بيانات المتدرب'), findsOneWidget);
     });
+
+    testWidgets(
+        'renders horizontal split vault on wide desktop (1280x800), stacks cleanly on 390x844, and shows error on invalid PIN',
+        (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final repo = _FakePinRepository(configured: true, validPin: '654321');
+      await tester.pumpWidget(
+        _buildTestApp(
+          repo: repo,
+          timeout: const Duration(seconds: 1),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('مركز تاج للتعويضات السنية'), findsOneWidget);
+      expect(find.text('حماية الجلسة النشطة'), findsOneWidget);
+
+      // In RTL wide layout, brand title pane sits to the right of keypad pane
+      final titleRect = tester.getRect(find.text('مركز تاج للتعويضات السنية'));
+      final keypadBtnRect = tester.getRect(find.text('5'));
+      expect(titleRect.left, greaterThan(keypadBtnRect.right));
+
+      // Entering wrong 6-digit PIN shows error & shakes without throwing
+      for (final digit in ['1', '1', '1', '1', '1', '1']) {
+        await tester.tap(find.text(digit));
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.textContaining('غير صحيح'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Narrow viewport stacks cleanly without overflow
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+    });
   });
 }
